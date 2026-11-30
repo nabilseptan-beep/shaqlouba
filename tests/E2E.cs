@@ -139,21 +139,6 @@ namespace Shaqlouba
             TypeText("مرحبا hgsghl");
             FlipAndExpect(label, "keeps the correct start", window, "مرحبا السلام", autoCaps, 0x01);
 
-            // A whole message, typed on the wrong layout with no selection, flips in one press however long
-            // it is; a correct line above it stays put.
-            string wrapped = string.Join(" ", new string[20].Select(_ => "hgsghl ugd;l"));
-            string wrappedFlipped = string.Join(" ", new string[20].Select(_ => "السلام عليكم"));
-            Clear();
-            TypeText(wrapped);
-            FlipAndExpect(label, "whole message, no selection", window, wrappedFlipped, autoCaps, 0x01);
-
-            Clear();
-            TypeText("مرحبا");
-            Native.SendChord(VK_RETURN);
-            Wait(50);
-            TypeText(wrapped);
-            FlipAndExpect(label, "whole message under a correct line", window, "مرحبا\n" + wrappedFlipped, autoCaps, 0x01);
-
             Clear();
             TypeText("abc def");
             for (int i = 0; i < 3; i++) SendArrow(VK_LEFT, true);
@@ -242,6 +227,21 @@ namespace Shaqlouba
                 Focus(window);
                 expectedForeground = window;
                 StandardCases("Notepad", window, false);
+
+                // Flipping a whole message with no selection needs the app to answer Ctrl+A with "select all".
+                // Notepad does; the plain WinForms boxes above don't, which is why this lives here.
+                string wrapped = string.Join(" ", new string[20].Select(_ => "hgsghl ugd;l"));
+                string wrappedFlipped = string.Join(" ", new string[20].Select(_ => "السلام عليكم"));
+                Clear();
+                TypeText(wrapped);
+                FlipAndExpect("Notepad", "whole message, no selection", window, wrappedFlipped, false, 0x01);
+
+                Clear();
+                TypeText("مرحبا");
+                Native.SendChord(VK_RETURN);
+                Wait(50);
+                TypeText(wrapped);
+                FlipAndExpect("Notepad", "whole message under a correct line", window, "مرحبا\n" + wrappedFlipped, false, 0x01);
 
                 // Leave the tab clean so Notepad doesn't bring it back next time.
                 Clear();
