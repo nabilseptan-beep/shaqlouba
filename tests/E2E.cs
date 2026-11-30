@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -137,6 +138,21 @@ namespace Shaqlouba
             Clear();
             TypeText("مرحبا hgsghl");
             FlipAndExpect(label, "keeps the correct start", window, "مرحبا السلام", autoCaps, 0x01);
+
+            // A whole message, typed on the wrong layout with no selection, flips in one press however long
+            // it is; a correct line above it stays put.
+            string wrapped = string.Join(" ", new string[20].Select(_ => "hgsghl ugd;l"));
+            string wrappedFlipped = string.Join(" ", new string[20].Select(_ => "السلام عليكم"));
+            Clear();
+            TypeText(wrapped);
+            FlipAndExpect(label, "whole message, no selection", window, wrappedFlipped, autoCaps, 0x01);
+
+            Clear();
+            TypeText("مرحبا");
+            Native.SendChord(VK_RETURN);
+            Wait(50);
+            TypeText(wrapped);
+            FlipAndExpect(label, "whole message under a correct line", window, "مرحبا\n" + wrappedFlipped, autoCaps, 0x01);
 
             Clear();
             TypeText("abc def");

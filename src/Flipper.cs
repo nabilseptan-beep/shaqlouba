@@ -19,6 +19,10 @@ namespace Shaqlouba
         const int RefocusDelayMs = 100;
         const int RefocusAttempts = 12;
         const int KeyReleaseTimeoutMs = 800;
+        const ushort VK_A = 0x41;
+
+        // Above this, the field in front of the cursor is a document or a code file, not a message to flip whole.
+        const int MaxWholeFieldChars = 5000;
 
         // Windows services read the clipboard right after it changes. An app that tries to open it in that
         // moment fails silently, so a copy or paste sent too soon just does nothing.
@@ -133,17 +137,37 @@ namespace Shaqlouba
                         return;
                     }
 
-                    ClipboardEx.Clear(owner);
-                    Native.SendChord(Native.VK_SHIFT, Native.VK_HOME);
-                    await Task.Delay(ClipboardSettleMs);
-                    text = await CopyAsync(LineCopyTimeoutMs);
-
-                    // Shift+Home never selects a line break, so one here means nothing got selected.
-                    if (string.IsNullOrEmpty(text) || (copiesLine && IsSingleLineWithBreak(text)))
+                    // Nothing is selected. A chat box won't extend a selection with Shift arrows, so select
+                    // the whole field with Ctrl+A and flip that: the whole typed message, however many lines
+                    // it wraps or breaks onto, goes in one press. FlipLastRun still keeps any correct text
+                    // before the wrong run, even across line breaks, so a correct start stays put. A very
+                    // large field is a document or a code file, not a message, so fall back to the current
+                    // line there — the hotkey must never rewrite a whole file.
+                    bool haveWhole = false;
+                    if (text == null)
                     {
-                        if (text == null) Native.SendChord(Native.VK_END);
-                        notify("مفيش نص أقلبه. حدد النص أو حط المؤشر في آخر السطر.");
-                        return;
+                        ClipboardEx.Clear(owner);
+                        Native.SendChord(Native.VK_CONTROL, VK_A);
+                        await Task.Delay(ClipboardSettleMs);
+                        text = await CopyAsync(LineCopyTimeoutMs);
+                        haveWhole = !string.IsNullOrEmpty(text) && text.Length <= MaxWholeFieldChars;
+                        if (!haveWhole) Native.SendChord(Native.VK_END);
+                    }
+
+                    if (!haveWhole)
+                    {
+                        ClipboardEx.Clear(owner);
+                        Native.SendChord(Native.VK_SHIFT, Native.VK_HOME);
+                        await Task.Delay(ClipboardSettleMs);
+                        text = await CopyAsync(LineCopyTimeoutMs);
+
+                        // Shift+Home never selects a line break, so one here means nothing got selected.
+                        if (string.IsNullOrEmpty(text) || (copiesLine && IsSingleLineWithBreak(text)))
+                        {
+                            if (text == null) Native.SendChord(Native.VK_END);
+                            notify("مفيش نص أقلبه. حدد النص أو حط المؤشر في آخر السطر.");
+                            return;
+                        }
                     }
                 }
 
